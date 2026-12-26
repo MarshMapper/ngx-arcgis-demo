@@ -1,5 +1,5 @@
 <div class="map-container" [ngClass]="getInfoPanelClass()">
-    <arcgis-map class="arcgis-defaults" itemId="85015c1ad9a344439f695f8c0442619f" center="-74.7, 40.176" zoom="9"
+    <arcgis-map #arcgisMap class="arcgis-defaults" autoDestroyDisabled="true" itemId="85015c1ad9a344439f695f8c0442619f" center="-74.7, 40.176" zoom="9"
         (arcgisViewReadyChange)="arcgisViewReadyChange($event)">
         <arcgis-zoom position="top-left"></arcgis-zoom>
         <arcgis-expand position="top-right">
@@ -28,7 +28,7 @@
                     <app-layer-control-panel [overlayLayers$]="overlayLayersSubject.asObservable()"></app-layer-control-panel>
                 </ng-template>
             </mat-tab>
-        </mat-tab-group>    
+        </mat-tab-group>
     </div>
     }
 </div>

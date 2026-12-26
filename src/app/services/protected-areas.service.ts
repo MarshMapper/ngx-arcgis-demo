@@ -35,7 +35,7 @@ export class ProtectedAreasService {
     const template = {
       title: "{name}",
       content: this.getContent.bind(this),
-      actions: [this.ebirdService.getFindHotspotsAction(), 
+      actions: [this.ebirdService.getFindHotspotsAction(),
         this.tideCurrentService.getFindStationsAction(),
         this.weatherService.getWeatherAction()]
     };
@@ -70,9 +70,8 @@ export class ProtectedAreasService {
   }
 
   // add the listener for the find hotspots action button
-  initializePopup(view: any) {
-    this.ebirdService.initializePopup(view);
-    on(() => view.popup, "trigger-action", (event) => {
+  initializePopup(view: any): __esri.Handle {
+    return on(() => view.popup, "trigger-action", (event) => {
       switch (event.action.id) {
         case this.ebirdService.getFindHotspotsActionId():
           this.ebirdService.updateHotspotsLayer(view);
