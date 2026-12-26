@@ -29,7 +29,7 @@ export class EbirdService {
   ) {
     try {
       this.ebirdApiKey = import.meta.env.NG_APP_EBIRD_API_KEY;
-    } 
+    }
     catch (error) {
       console.error("eBird API key not found");
     }
@@ -194,8 +194,8 @@ export class EbirdService {
   }
 
   // add the listener for the get observations action button
-  initializePopup(view: any) {
-    on(() => view.popup, "trigger-action", (event) => {
+  initializePopup(view: any): __esri.Handle {
+    return on(() => view.popup, "trigger-action", (event) => {
       if (event.action.id === this.observationsActionId) {
         this.getRecentObservations(view.popup).subscribe((layer) => {
           console.log(layer);

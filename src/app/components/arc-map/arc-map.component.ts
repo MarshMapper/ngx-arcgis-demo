@@ -1,4 +1,4 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatTabsModule } from '@angular/material/tabs';
 import { BehaviorSubject, Subject } from 'rxjs';
@@ -27,6 +27,7 @@ import { NjHistoricalMapsService, NjHistoricalMapType } from '../../services/nj-
 import { FeatureListComponent } from "../feature-list/feature-list.component";
 import { LayerControlPanelComponent } from "../layer-control-panel/layer-control-panel.component";
 import { BreakpointService } from '../../services/breakpoint.service';
+import { EbirdService } from '../../services/ebird.service';
 
 import { setAssetPath } from "@esri/calcite-components/dist/components";
 setAssetPath("https://cdn.jsdelivr.net/npm/@esri/calcite-components/dist/calcite/assets");
@@ -38,18 +39,23 @@ setAssetPath("https://cdn.jsdelivr.net/npm/@esri/calcite-components/dist/calcite
     styleUrl: './arc-map.component.scss',
     schemas: [CUSTOM_ELEMENTS_SCHEMA]
 })
-export class ArcMapComponent implements OnInit {
+export class ArcMapComponent implements OnInit, OnDestroy {
+  @ViewChild('arcgisMap')
+  private arcgisMap?: ElementRef<HTMLElement & { destroy(): Promise<void> }>;
+
   public isLoading: boolean = true;
   public showInfoPanel: boolean = true;
   public isSmallPortrait: boolean = false;
   public protectedLayerViewSubject: Subject<__esri.FeatureLayerView> = new Subject<__esri.FeatureLayerView>();
   public overlayLayersSubject: BehaviorSubject<Layer[]> = new BehaviorSubject<Layer[]>([]);
+  private popupHandles: __esri.Handle[] = [];
 
   constructor(private readonly protectedAreasService: ProtectedAreasService,
     private readonly unprotectedAreasService: UnprotectedAreasService,
     private readonly njHistoricalMapsService: NjHistoricalMapsService,
     private readonly progressService: ProgressService,
-    private readonly breakpointService: BreakpointService
+    private readonly breakpointService: BreakpointService,
+    private readonly ebirdService: EbirdService
   ) { }
 
   arcgisViewReadyChange(event: any) {
@@ -61,9 +67,12 @@ export class ArcMapComponent implements OnInit {
     let overlayLayers: Layer[] = [protectedAreasLayer, unprotectedAreasLayer];
 
     map.add(unprotectedAreasLayer);
-    this.unprotectedAreasService.initializePopup(view);
+    this.popupHandles.push(
+      this.ebirdService.initializePopup(view),
+      this.unprotectedAreasService.initializePopup(view)
+    );
     map.add(protectedAreasLayer);
-    this.protectedAreasService.initializePopup(view);
+    this.popupHandles.push(this.protectedAreasService.initializePopup(view));
 
     // add the NJ Historical Maps, but they won't be visible by default
     const mapTypes = Object.values(NjHistoricalMapType);
@@ -112,5 +121,31 @@ export class ArcMapComponent implements OnInit {
       this.isSmallPortrait = isSmallPortrait;
     });
     this.progressService.setWorkInProgress(true);
+  }
+
+  ngOnDestroy(): void {
+    this.popupHandles.forEach((handle) => handle.remove());
+    this.popupHandles = [];
+    this.protectedLayerViewSubject.complete();
+    this.overlayLayersSubject.complete();
+    void this.destroyMapComponents().catch((error) => {
+      console.error('Failed to destroy ArcGIS map view', error);
+    });
+  }
+
+  private async destroyMapComponents(): Promise<void> {
+    const mapElement = this.arcgisMap?.nativeElement;
+    if (!mapElement) {
+      return;
+    }
+
+    const childComponents = Array.from(mapElement.querySelectorAll<HTMLElement & { destroy(): Promise<void> }>(
+      'arcgis-expand, arcgis-zoom, arcgis-search, arcgis-layer-list, arcgis-legend, arcgis-basemap-gallery'
+    )).reverse();
+
+    for (const component of childComponents) {
+      await component.destroy();
+    }
+    await mapElement.destroy();
   }
 }
